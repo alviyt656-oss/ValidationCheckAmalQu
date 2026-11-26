@@ -94,9 +94,11 @@
     border-radius:var(--radius); padding:20px 22px; box-shadow:var(--shadow-sm);
   }
   .card.gold{ border-top-color:var(--gold); }
+  .card.blue{ border-top-color:var(--teal); }
   .card .label{ font-size:12px; color:var(--ink-soft); margin-bottom:8px; letter-spacing:.01em; }
   .card .value{ font-family:'Source Serif 4', serif; font-size:30px; color:var(--green-dark); }
   .card.gold .value{ color:var(--gold-dark); }
+  .card.blue .value{ color:var(--teal); }
   .card .stat-row{ display:flex; gap:16px; margin-top:12px; font-size:12px; color:var(--ink-soft); }
   .card .stat-row b{ color:var(--ink); font-weight:600; }
   .card .balance-line{ margin-top:12px; padding-top:12px; border-top:1px solid var(--border); font-size:12px; font-weight:500; }
@@ -187,6 +189,7 @@
     display:flex; align-items:center; justify-content:center; font-size:17px;
   }
   .card.gold .card-icon{ background:var(--gold-soft); color:var(--gold-dark); }
+  .card.blue .card-icon{ background:#DDEBF3; color:var(--teal); }
   .badge-change{ font-size:11px; font-weight:600; padding:3px 8px; border-radius:999px; }
   .badge-change.up{ background:var(--green-soft); color:var(--green-dark); }
   .badge-change.down{ background:var(--danger-soft); color:var(--danger); }
@@ -195,6 +198,7 @@
     text-decoration:none; cursor:pointer;
   }
   .card.gold .card-detail-link{ color:var(--gold-dark); }
+  .card.blue .card-detail-link{ color:var(--teal); }
   .card-value-row{ display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
 
   /* ---- Laporan (riwayat) ---- */
@@ -540,9 +544,9 @@
     <section class="view" id="view-upload">
       <div class="panel">
         <div class="steps">
-          <div class="step"><span class="num">1</span> Pilih tanggal dan tab kategori (Quran / Tahsin)</div>
+          <div class="step"><span class="num">1</span> Pilih tanggal dan tab kategori (Quran / Tahsin / Iqro)</div>
           <div class="step"><span class="num">2</span> Upload file validasi (xls/xlsx/csv, kolom: ID Pesanan, Status)</div>
-          <div class="step"><span class="num">3</span> Sistem mencocokkan ID Pesanan di semua tanggal &amp; tab bulanan (pesanan "Selesai" biasanya bertanggal lebih lama) dan memperbarui status otomatis</div>
+          <div class="step"><span class="num">3</span> Sistem mencocokkan ID Pesanan pada tab &amp; tanggal yang dipilih dan memperbarui status otomatis</div>
         </div>
         <div class="field-row">
           <div class="field">
@@ -568,7 +572,7 @@
       <div class="panel">
         <h3>Ajukan Pengeluaran Barang</h3>
         <p class="muted" style="margin-top:-8px; margin-bottom:16px;">
-          Satu pengajuan boleh berisi lebih dari satu barang (mis. Al Wakaf dan Buku Super Tahsin sekaligus).
+          Satu pengajuan boleh berisi lebih dari satu barang (mis. Al Wakaf, Buku Super Tahsin, dan Iqro sekaligus).
         </p>
 
         <div class="field-row">
@@ -831,10 +835,26 @@
 /* ============================================================
    KONFIGURASI — URL deployment Apps Script
    ============================================================ */
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzevPZ0BXVnlY-BdBydpKPdBz7ReYd-epYSV2UZLoqIC8nGYixNb6mr58Om7MURmdAK/exec';
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxXf_SUo1mBFy8EQAt4AnzMOjAaVRZmFCoud_zVhSu34DSQpFCMe0VdipjUy4vvotwW/exec';
 
-const PENGAJUAN_CATEGORIES = ['Al Wakaf', 'Buku Super Tahsin'];
+// Urutan = urutan kategori di backend (CONFIG.CATEGORY_NAMES)
+const PENGAJUAN_CATEGORIES = ['Al Wakaf', 'Buku Super Tahsin', 'Iqro'];
 const KOMPLAIN_CATEGORIES = ['Minta Laporan', 'Paket Belum Sampai', 'Sertifikat/Doa Belum Diterima', 'Kesalahan Data', 'Lainnya'];
+
+// Warna & ikon per kategori (konsisten di semua grafik/kartu)
+const CATEGORY_COLORS = ['#0E9488', '#F2994A', '#2D7D9A'];
+const CATEGORY_CARD_CLASS = ['', ' gold', ' blue'];
+
+function categoryIndex(name) {
+  const i = PENGAJUAN_CATEGORIES.indexOf(name);
+  return i === -1 ? PENGAJUAN_CATEGORIES.length : i;
+}
+function categoryColor(name) {
+  return CATEGORY_COLORS[categoryIndex(name)] || '#97A3B8';
+}
+function categoryCardClass(name) {
+  return CATEGORY_CARD_CLASS[categoryIndex(name)] || '';
+}
 
 let monthlyTabs = [];
 let chartInstance = null;
@@ -978,21 +998,21 @@ function renderStockCards() {
   if (!cardsEl) return;
 
   const summary = (lastRecapData && lastRecapData.stockSummary) || {};
-  const categories = Object.keys(summary);
+  // Urutkan sesuai urutan kategori resmi (Al Wakaf, Tahsin, Iqro, lainnya)
+  const categories = Object.keys(summary).sort((a, b) => categoryIndex(a) - categoryIndex(b));
 
   if (!categories.length) {
     cardsEl.innerHTML = '<div class="muted">Belum ada data stok. Refresh dulu, atau tambahkan pengajuan.</div>';
     return;
   }
 
-  cardsEl.innerHTML = categories.map((cat, i) => {
+  cardsEl.innerHTML = categories.map(cat => {
     const s = Object.assign({ terkirim: 0, selesai: 0, tambahan: 0, keluar: 0, stock: 0 }, summary[cat]);
-    const isGold = i === 1;
     const warn = s.stock < 0;
     return `
-      <div class="card${isGold ? ' gold' : ''}">
-        <div class="card-top"><div class="card-icon">${cat.toLowerCase().includes('tahsin') ? '📖' : '📦'}</div></div>
-        <div class="label">Total Stock — ${cat}</div>
+      <div class="card${categoryCardClass(cat)}">
+        <div class="card-top"><div class="card-icon">${categoryIcon(cat)}</div></div>
+        <div class="label">Total Stock — ${escapeHtml(cat)}</div>
         <div class="value">${s.stock.toLocaleString('id-ID')}</div>
         <div class="stat-row" style="flex-wrap:wrap;">
           <span>Terkirim: <b>${s.terkirim.toLocaleString('id-ID')}</b></span>
@@ -1018,7 +1038,8 @@ function renderDashboardSummary() {
     expedisi += Number(row.values['Expedisi']) || 0;
   });
 
-  const categories = [...new Set(lastFlatRows.map(r => r.category))];
+  const categories = [...new Set(lastFlatRows.map(r => r.category))]
+    .sort((a, b) => categoryIndex(a) - categoryIndex(b));
   const months = [...new Set(lastFlatRows.map(r => r.monthLabel))];
 
   cardsEl.innerHTML = `
@@ -1038,7 +1059,7 @@ function renderDashboardSummary() {
       <div class="card-top"><div class="card-icon">📖</div></div>
       <div class="label">Kategori aktif</div>
       <div class="value">${categories.length}</div>
-      <div class="muted">${categories.join(' & ') || '-'}</div>
+      <div class="muted">${escapeHtml(categories.join(' & ')) || '-'}</div>
     </div>
     <div class="card">
       <div class="card-top"><div class="card-icon">✕</div></div>
@@ -1067,15 +1088,16 @@ function getMonthOverMonthChange(monthLabel, category) {
 }
 
 function categoryIcon(category) {
-  return category.toLowerCase().includes('tahsin') ? '📖' : '📦';
+  const c = String(category || '').toLowerCase();
+  if (c.includes('tahsin')) return '📖';
+  if (c.includes('iqro') || c.includes('iqra')) return '📘';
+  return '📦';
 }
 
 function renderRecapCards() {
   const filtered = getFilteredRows();
   const cardsEl = document.getElementById('recap-cards');
   cardsEl.innerHTML = '';
-
-  const allCategories = [...new Set(lastFlatRows.map(r => r.category))];
 
   const groups = {};
   const order = [];
@@ -1105,7 +1127,6 @@ function renderRecapCards() {
     const g = groups[key];
     const selisih = g.totalPcs - g.distribusi - g.selesai - g.cancel - g.expedisi;
     const balanced = selisih === 0;
-    const isGold = allCategories.indexOf(g.category) === 1;
     const change = getMonthOverMonthChange(g.monthLabel, g.category);
     const badgeHtml = change === null ? '' : `
       <span class="badge-change ${change >= 0 ? 'up' : 'down'}">
@@ -1113,13 +1134,13 @@ function renderRecapCards() {
       </span>`;
 
     const card = document.createElement('div');
-    card.className = 'card' + (isGold ? ' gold' : '');
+    card.className = 'card' + categoryCardClass(g.category);
     card.innerHTML = `
       <div class="card-top">
         <div class="card-icon">${categoryIcon(g.category)}</div>
         ${badgeHtml}
       </div>
-      <div class="label">${g.monthLabel} — ${g.category}</div>
+      <div class="label">${escapeHtml(g.monthLabel)} — ${escapeHtml(g.category)}</div>
       <div class="card-value-row">
         <div class="value">${g.distribusi.toLocaleString('id-ID')}</div>
       </div>
@@ -1157,10 +1178,11 @@ function renderRecapChart() {
 
   const metric = document.getElementById('chart-metric').value;
   const dateKeys = [...new Set(filtered.map(r => toISODate(r.date)))].sort();
-  const categories = [...new Set(filtered.map(r => r.category))];
+  const categories = [...new Set(filtered.map(r => r.category))]
+    .sort((a, b) => categoryIndex(a) - categoryIndex(b));
 
-  const datasets = categories.map((catName, i) => {
-    const color = i === 0 ? '#0E9488' : '#F2994A';
+  const datasets = categories.map(catName => {
+    const color = categoryColor(catName);
     return {
       label: catName,
       data: dateKeys.map(dk => {
@@ -1246,20 +1268,22 @@ let cumulativeChartInstance = null;
 function renderCumulativeChart() {
   const filtered = getFilteredRows();
   const dateKeys = [...new Set(filtered.map(r => toISODate(r.date)))].sort();
-  const categories = [...new Set(filtered.map(r => r.category))];
+  const categories = [...new Set(filtered.map(r => r.category))]
+    .sort((a, b) => categoryIndex(a) - categoryIndex(b));
 
-  const datasets = categories.map((catName, i) => {
+  const datasets = categories.map(catName => {
     let running = 0;
     const data = dateKeys.map(dk => {
       const row = filtered.find(r => toISODate(r.date) === dk && r.category === catName);
       running += row ? (Number(row.values['Distribusi']) || 0) : 0;
       return running;
     });
+    const color = categoryColor(catName);
     return {
       label: catName,
       data,
-      borderColor: i === 0 ? '#0E9488' : '#F2994A',
-      backgroundColor: i === 0 ? '#0E9488' : '#F2994A',
+      borderColor: color,
+      backgroundColor: color,
       tension: 0.2,
       fill: false
     };
@@ -1286,12 +1310,13 @@ let compareChartInstance = null;
 function renderCompareChart() {
   if (!lastRecapData) return;
   const labels = lastRecapData.blocks.map(b => b.monthLabel);
-  const categories = [...new Set(lastRecapData.blocks.flatMap(b => b.categories))];
+  const categories = [...new Set(lastRecapData.blocks.flatMap(b => b.categories))]
+    .sort((a, b) => categoryIndex(a) - categoryIndex(b));
 
-  const datasets = categories.map((catName, i) => ({
+  const datasets = categories.map(catName => ({
     label: catName,
     data: lastRecapData.blocks.map(b => Number((b.totals[catName] || {})['Distribusi']) || 0),
-    backgroundColor: i === 0 ? '#0E9488' : '#F2994A'
+    backgroundColor: categoryColor(catName)
   }));
 
   const ctx = document.getElementById('compare-chart');
@@ -1575,6 +1600,7 @@ document.getElementById('upload-run').addEventListener('click', () => {
         <span class="muted">${byStatusText || 'Tidak ada status yang cocok.'}</span><br>
         <span class="muted">Total dibaca dari file: ${res.totalUploaded || 0}
         ${res.matchedElsewhere ? ' · Dicocokkan di tanggal/tab lain: ' + res.matchedElsewhere : ''}
+        ${res.skippedOtherDate ? ' · Dilewati (beda tanggal/tab): ' + res.skippedOtherDate : ''}
         ${res.matchedLoose ? ' · Dicocokkan via 15 digit awal: ' + res.matchedLoose : ''}
         ${notFound.length ? ' · Tidak ditemukan: ' + notFound.length : ''}
         ${unknownStatus.length ? ' · Status tidak dikenali: ' + unknownStatus.length : ''}</span>
@@ -1584,6 +1610,9 @@ document.getElementById('upload-run').addEventListener('click', () => {
         ${sciCount ? `<div class="muted" style="margin-top:8px; color:var(--danger);">⚠ ${sciCount} ID di file berformat ilmiah (mis. 5.85824E+17), digitnya sudah rusak. Ubah kolom ID Pesanan di file menjadi format Teks lalu isi ulang.</div>` : ''}
         ${unknownStatus.length ? `<div class="muted" style="margin-top:8px;">Status tidak dikenali: ${unknownStatus.map(u => u.idPesanan + ' ("' + u.status + '")').join(', ')}</div>` : ''}
       </div>`;
+
+      // Rekap ikut berubah setelah validasi -> muat ulang supaya angka Iqro/lainnya langsung update
+      loadRecap().catch(() => {});
     })
     .catch(err => {
       resultEl.innerHTML = `<div class="result-box err">Gagal: ${err.message}</div>`;
