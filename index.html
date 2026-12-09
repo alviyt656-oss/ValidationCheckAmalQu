@@ -324,6 +324,7 @@
         <div class="nav-item" data-view="dashboard"><span class="nav-icon">⌂</span> Dashboard</div>
         <div class="nav-item active" data-view="recap"><span class="nav-icon">◉</span> Rekapitulasi</div>
         <div class="nav-item" data-view="daily"><span class="nav-icon">▤</span> Pesanan</div>
+        <div class="nav-item" data-view="export"><span class="nav-icon">⇩</span> Export Data</div>
         <div class="nav-item" data-view="upload"><span class="nav-icon">🚚</span> Pengiriman</div>
         <div class="nav-item" data-view="pengajuan"><span class="nav-icon">📤</span> Pengajuan</div>
         <div class="nav-item" data-view="komplain"><span class="nav-icon">✉</span> Komplain</div>
@@ -537,6 +538,71 @@
           </table>
           <div class="empty" id="daily-empty">Pilih tab dan tanggal, lalu klik Tampilkan.</div>
         </div>
+      </div>
+    </section>
+
+    <!-- ============ VIEW: EXPORT DATA (BARU) ============ -->
+    <section class="view" id="view-export">
+      <div class="panel">
+        <h3>Export per pcs (pecah Jumlah)</h3>
+        <div class="steps">
+          <div class="step"><span class="num">1</span> Pilih tab (bulan)</div>
+          <div class="step"><span class="num">2</span> Pilih tanggal: rentang, atau isi "Dari tanggal" saja untuk satu tanggal</div>
+          <div class="step"><span class="num">3</span> Klik Ambil data, lalu pilih Jumlah (mis. 5), status, dan Batch</div>
+          <div class="step"><span class="num">4</span> Export Excel/CSV: pesanan Jumlah 5 jadi 5 baris @1</div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="ex-tab">Tab (bulan)</label>
+            <select id="ex-tab"></select>
+          </div>
+          <div class="field">
+            <label for="ex-from">Dari tanggal</label>
+            <input type="date" id="ex-from">
+          </div>
+          <div class="field">
+            <label for="ex-to">Sampai tanggal</label>
+            <input type="date" id="ex-to">
+          </div>
+          <button class="primary" id="ex-load">Ambil data</button>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Status</label>
+            <div style="display:flex; gap:14px; padding:8px 0; font-size:13px;">
+              <label style="text-transform:none; font-size:13px; color:var(--ink); letter-spacing:0;"><input type="checkbox" class="ex-status" value="TERKIRIM" checked> Terkirim</label>
+              <label style="text-transform:none; font-size:13px; color:var(--ink); letter-spacing:0;"><input type="checkbox" class="ex-status" value="SELESAI" checked> Selesai</label>
+              <label style="text-transform:none; font-size:13px; color:var(--ink); letter-spacing:0;"><input type="checkbox" class="ex-status" value="EXPEDISI"> Tidak diketahui</label>
+              <label style="text-transform:none; font-size:13px; color:var(--ink); letter-spacing:0;"><input type="checkbox" class="ex-status" value="CANCEL"> Cancel</label>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ex-batch">Batch</label>
+            <select id="ex-batch">
+              <option value="__blank__">(Batch kosong) — data cetakan</option>
+              <option value="__all__">Semua batch</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ex-jumlah">Jumlah (mis. 5 atau 2,3)</label>
+            <input type="text" id="ex-jumlah" placeholder="kosong = semua" style="width:140px;">
+          </div>
+          <div class="field" style="justify-content:flex-end;">
+            <label style="text-transform:none; font-size:13px; color:var(--ink); letter-spacing:0; padding-bottom:8px;"><input type="checkbox" id="ex-split" checked> Pecah per 1 pcs</label>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="ex-format">Format</label>
+            <select id="ex-format">
+              <option value="xlsx">Excel (.xlsx)</option>
+              <option value="csv">CSV</option>
+              <option value="pdf">PDF</option>
+            </select>
+          </div>
+          <button class="primary" id="ex-run" disabled>⬇ Export</button>
+        </div>
+        <div id="ex-result" class="muted"></div>
       </div>
     </section>
 
@@ -835,7 +901,7 @@
 /* ============================================================
    KONFIGURASI — URL deployment Apps Script
    ============================================================ */
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxXf_SUo1mBFy8EQAt4AnzMOjAaVRZmFCoud_zVhSu34DSQpFCMe0VdipjUy4vvotwW/exec';
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxZnIhlUHvXKweY1tqxNRO1jk-Z7o7DXcIzn69tuEmuAzA63ENQQLijrgxIJVbMN2_6/exec';
 
 // Urutan = urutan kategori di backend (CONFIG.CATEGORY_NAMES)
 const PENGAJUAN_CATEGORIES = ['Al Wakaf', 'Buku Super Tahsin', 'Iqro'];
@@ -875,6 +941,7 @@ const VIEW_META = {
   dashboard: { title: 'Dashboard', subtitle: 'Ringkasan singkat performa distribusi dan pengiriman.' },
   recap: { title: 'Rekapitulasi', subtitle: 'Pantau performa distribusi dan pengiriman pesanan Anda.' },
   daily: { title: 'Pesanan', subtitle: 'Lihat detail pesanan per tanggal dan kategori.' },
+  export: { title: 'Export Data', subtitle: 'Export pesanan per jumlah, dipecah per 1 pcs.' },
   upload: { title: 'Pengiriman', subtitle: 'Validasi status pengiriman dari file harian.' },
   pengajuan: { title: 'Pengajuan', subtitle: 'Ajukan dan pantau permintaan pengeluaran barang.' },
   komplain: { title: 'Komplain', subtitle: 'Input keluhan donatur dan tindak lanjut penyelesaiannya.' },
@@ -1453,10 +1520,12 @@ function loadRecap() {
 function populateTabSelects() {
   return api('tabs').then(data => {
     monthlyTabs = data.tabs || [];
-    ['daily-tab', 'upload-tab'].forEach(id => {
+    ['daily-tab', 'upload-tab', 'ex-tab'].forEach(id => {
       const sel = document.getElementById(id);
       sel.innerHTML = monthlyTabs.map(t => `<option value="${t}">${t}</option>`).join('');
     });
+    // Export Data: tambah opsi gabungan semua tab di paling bawah
+    document.getElementById('ex-tab').insertAdjacentHTML('beforeend', '<option value="__all__">Semua tab</option>');
   });
 }
 
@@ -1976,6 +2045,130 @@ function refreshAll() {
 }
 
 document.getElementById('refresh-btn').addEventListener('click', refreshAll);
+
+/* ---------- Export Data (per pcs, pecah Jumlah) ---------- */
+let exRecords = [];
+
+function exParseJumlah() {
+  return document.getElementById('ex-jumlah').value
+    .split(/[\s,;]+/).map(Number).filter(n => n > 0);
+}
+
+function exFiltered() {
+  const statuses = [...document.querySelectorAll('.ex-status:checked')].map(c => c.value);
+  const batch = document.getElementById('ex-batch').value;
+  const jumlahSet = exParseJumlah();
+
+  return exRecords.filter(r => {
+    if (!statuses.includes(r.statusKey)) return false;
+    if (batch === '__blank__' && r.batch) return false;
+    if (batch !== '__all__' && batch !== '__blank__' && r.batch !== batch) return false;
+    if (jumlahSet.length && !jumlahSet.includes(Number(r.jumlah))) return false;
+    return true;
+  });
+}
+
+function exBuildRows() {
+  const split = document.getElementById('ex-split').checked;
+  const header = ['Tanggal', 'Tab', 'ID Pesanan', 'RESI', 'Pcs Ke', 'Jumlah', 'Status', 'Batch',
+                  'Nama Sertifikat', 'Peruntukan', 'Kode Penyaluran', 'Alamat'];
+  const body = [];
+
+  exFiltered().forEach(r => {
+    const n = Math.max(1, Math.floor(Number(r.jumlah)) || 1);
+    const row = (pcsKe, jumlah) => [
+      r.tanggal, r.tab, String(r.idPesanan), String(r.resi || ''), pcsKe, jumlah,
+      displayStatus(r.status) || 'Belum diproses', r.batch || '',
+      r.namaSertifikat || '', r.namaPeruntukan || '', r.kodePenyaluran || '', r.alamat || ''
+    ];
+    if (split) {
+      for (let i = 1; i <= n; i++) body.push(row(i + '/' + n, 1));
+    } else {
+      body.push(row('', r.jumlah));
+    }
+  });
+
+  return { header, body };
+}
+
+function exUpdateSummary() {
+  const el = document.getElementById('ex-result');
+  const runBtn = document.getElementById('ex-run');
+  if (!exRecords.length) { runBtn.disabled = true; return; }
+
+  const f = exFiltered();
+  const pcs = f.reduce((s, r) => s + (Number(r.jumlah) || 0), 0);
+  runBtn.disabled = !f.length;
+  el.textContent = `${f.length.toLocaleString('id-ID')} pesanan cocok · total ${pcs.toLocaleString('id-ID')} pcs` +
+    (document.getElementById('ex-split').checked ? ` → akan jadi ${pcs.toLocaleString('id-ID')} baris` : '') +
+    ` (dari ${exRecords.length.toLocaleString('id-ID')} pesanan terambil)`;
+}
+
+document.getElementById('ex-load').addEventListener('click', () => {
+  const btn = document.getElementById('ex-load');
+  const el = document.getElementById('ex-result');
+  const fromEl = document.getElementById('ex-from');
+  const toEl = document.getElementById('ex-to');
+  if (fromEl.value && !toEl.value) toEl.value = fromEl.value;   // tanggal fix
+
+  btn.disabled = true;
+  el.textContent = 'Mengambil data…';
+
+  api('exportOrders', { tab: document.getElementById('ex-tab').value, from: fromEl.value, to: toEl.value })
+    .then(res => {
+      if (res.error) throw new Error(res.message);
+      if (!res.records) throw new Error('Backend belum di-deploy versi terbaru (Manage deployments → New version).');
+      exRecords = res.records;
+
+      const batches = [...new Set(exRecords.map(r => r.batch).filter(Boolean))].sort();
+      document.getElementById('ex-batch').innerHTML =
+        '<option value="__blank__">(Batch kosong) — data cetakan</option>' +
+        '<option value="__all__">Semua batch</option>' +
+        batches.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+
+      exUpdateSummary();
+    })
+    .catch(err => { el.innerHTML = `<span style="color:var(--danger);">Gagal: ${escapeHtml(err.message)}</span>`; })
+    .finally(() => { btn.disabled = false; });
+});
+
+['ex-batch', 'ex-split'].forEach(id => document.getElementById(id).addEventListener('change', exUpdateSummary));
+document.getElementById('ex-jumlah').addEventListener('input', exUpdateSummary);
+document.querySelectorAll('.ex-status').forEach(c => c.addEventListener('change', exUpdateSummary));
+
+function exFilename(ext) {
+  const from = document.getElementById('ex-from').value || 'awal';
+  const to = document.getElementById('ex-to').value || 'akhir';
+  return `export-pcs-${from}_${to}.${ext}`;
+}
+
+document.getElementById('ex-run').addEventListener('click', () => {
+  const { header, body } = exBuildRows();
+  if (!body.length) return;
+  const format = document.getElementById('ex-format').value;
+
+  if (format === 'xlsx') {
+    const ws = XLSX.utils.aoa_to_sheet([header, ...body]);   // ID tetap teks (aman utk 18 digit)
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Export');
+    XLSX.writeFile(wb, exFilename('xlsx'));
+  } else if (format === 'csv') {
+    const q = v => `"${String(v).replace(/"/g, '""')}"`;
+    const asText = v => `"=""${String(v).replace(/"/g, '""')}"""`;   // cegah 5.8E+17 di Excel
+    const lines = [header.map(q).join(',')].concat(body.map(r =>
+      r.map((v, i) => (i === 2 || i === 3) && v !== '' ? asText(v) : q(v)).join(',')));
+    downloadBlob(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }), exFilename('csv'));
+  } else {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'landscape' });
+    doc.setFontSize(14);
+    doc.text('Export Pesanan per Pcs', 14, 16);
+    doc.autoTable({ head: [header], body: body, startY: 22, styles: { fontSize: 7 } });
+    doc.save(exFilename('pdf'));
+  }
+
+  logHistoryEvent('export', `Pesanan per pcs ${format.toUpperCase()} (${body.length} baris)`);
+});
 
 /* ---------- Init ---------- */
 populateTabSelects()
